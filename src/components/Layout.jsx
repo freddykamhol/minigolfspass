@@ -151,8 +151,6 @@ export default function Layout({ children }) {
 
       {mobileOpen && <div className="mobile-backdrop" onClick={() => setMobileOpen(false)} />}
 
-      <CookieBanner />
-
       <main id="content">{children}</main>
 
       <footer className="footer">
@@ -195,6 +193,8 @@ export default function Layout({ children }) {
           </div>
         </div>
       </footer>
+
+      <CookieBanner />
     </>
   )
 }

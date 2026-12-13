@@ -114,12 +114,41 @@ export default function AdminDashboard() {
 		} catch {}
 	}
 
+	const [replies, setReplies] = useState({})
+	const [sendingReply, setSendingReply] = useState(null)
+
+	const loadReplies = async (id) => {
+		try {
+			const res = await authFetch(`/api/admin/inquiries/${id}/replies`)
+			if (res.ok) {
+				const data = await res.json()
+				setReplies(prev => ({ ...prev, [id]: data }))
+			}
+		} catch {}
+	}
+
 	const sendReply = async (id) => {
 		const text = replyText[id]
 		if (!text?.trim()) return
-		alert(`Antwort wurde simuliert gesendet:\n\n${text}`)
-		setReplyText(prev => ({ ...prev, [id]: '' }))
-		markAsRead(id)
+		setSendingReply(id)
+		try {
+			const res = await authFetch(`/api/admin/inquiries/${id}/reply`, {
+				method: 'POST',
+				body: JSON.stringify({ message: text }),
+			})
+			if (res.ok) {
+				setReplyText(prev => ({ ...prev, [id]: '' }))
+				markAsRead(id)
+				loadReplies(id)
+			} else {
+				const data = await res.json()
+				alert(data.error || 'Fehler beim Senden')
+			}
+		} catch {
+			alert('Verbindungsfehler')
+		} finally {
+			setSendingReply(null)
+		}
 	}
 
 	const addCategory = async () => {
@@ -260,7 +289,11 @@ export default function AdminDashboard() {
 							<div className="anfragen-list">
 								{anfragen.map((anfrage) => (
 									<div key={anfrage.id} className={`anfrage-card ${anfrage.read ? 'read' : 'unread'}`}>
-										<div className="anfrage-header" onClick={() => setExpandedAnfrage(expandedAnfrage === anfrage.id ? null : anfrage.id)}>
+										<div className="anfrage-header" onClick={() => {
+											const newId = expandedAnfrage === anfrage.id ? null : anfrage.id
+											setExpandedAnfrage(newId)
+											if (newId && !replies[newId]) loadReplies(newId)
+										}}>
 											<div className="anfrage-meta">
 												<strong>{anfrage.vorname} {anfrage.nachname}</strong>
 												<span className="anfrage-email">{anfrage.email}</span>
@@ -276,7 +309,18 @@ export default function AdminDashboard() {
 											<div className="anfrage-body">
 												<p className="anfrage-message">{anfrage.nachricht}</p>
 												{anfrage.rueckruf && (
-													<p className="anfrage-rueckruf">Rückruf gewünscht: {anfrage.datum} {anfrage.uhrzeit}</p>
+													<p className="anfrage-rueckruf">📞 Rückruf gewünscht: {anfrage.datum || 'Kein Datum'} {anfrage.uhrzeit || ''}</p>
+												)}
+												{replies[anfrage.id] && replies[anfrage.id].length > 0 && (
+													<div className="reply-history">
+														<h4>Antwortverlauf ({replies[anfrage.id].length})</h4>
+														{replies[anfrage.id].map((reply) => (
+															<div key={reply.id} className="reply-item">
+																<span className="reply-date">{new Date(reply.created_at).toLocaleString('de-DE')}</span>
+																<p className="reply-text">{reply.message}</p>
+															</div>
+														))}
+													</div>
 												)}
 												<div className="anfrage-reply">
 													<textarea
@@ -285,7 +329,9 @@ export default function AdminDashboard() {
 														onChange={(e) => setReplyText({ ...replyText, [anfrage.id]: e.target.value })}
 														rows={3}
 													/>
-													<button onClick={() => sendReply(anfrage.id)} className="btn btn-primary">Antworten</button>
+													<button onClick={() => sendReply(anfrage.id)} className="btn btn-primary" disabled={sendingReply === anfrage.id}>
+														{sendingReply === anfrage.id ? 'Senden...' : 'Antworten'}
+													</button>
 												</div>
 											</div>
 										)}

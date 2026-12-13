@@ -85,11 +85,30 @@ db.exec(`
 		key TEXT PRIMARY KEY,
 		value TEXT NOT NULL
 	);
+
+	CREATE TABLE IF NOT EXISTS inquiry_replies (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		inquiry_id INTEGER NOT NULL,
+		message TEXT NOT NULL,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+		FOREIGN KEY (inquiry_id) REFERENCES inquiries(id) ON DELETE CASCADE
+	);
 `)
 
 // Migrate: add valid_from if missing from existing DB
 try {
 	db.exec(`INSERT OR IGNORE INTO hours_settings (key, value) VALUES ('valid_from', '')`)
+} catch {}
+
+// Migrate: create inquiry_replies table if missing
+try {
+	db.exec(`CREATE TABLE IF NOT EXISTS inquiry_replies (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		inquiry_id INTEGER NOT NULL,
+		message TEXT NOT NULL,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+		FOREIGN KEY (inquiry_id) REFERENCES inquiries(id) ON DELETE CASCADE
+	)`)
 } catch {}
 
 // Seed default admin user if not exists
@@ -192,6 +211,80 @@ app.delete('/api/admin/inquiries/:id', authMiddleware, (req, res) => {
 	res.json({ success: true })
 })
 
+// Admin: get replies for an inquiry
+app.get('/api/admin/inquiries/:id/replies', authMiddleware, (req, res) => {
+	const replies = db.prepare('SELECT * FROM inquiry_replies WHERE inquiry_id = ? ORDER BY created_at ASC').all(req.params.id)
+	res.json(replies)
+})
+
+// Admin: send reply (real email + save to DB)
+app.post('/api/admin/inquiries/:id/reply', authMiddleware, async (req, res) => {
+	const { message } = req.body
+	if (!message?.trim()) {
+		return res.status(400).json({ error: 'Nachricht erforderlich' })
+	}
+
+	const inquiry = db.prepare('SELECT * FROM inquiries WHERE id = ?').get(req.params.id)
+	if (!inquiry) {
+		return res.status(404).json({ error: 'Anfrage nicht gefunden' })
+	}
+
+	// Save reply to database
+	db.prepare('INSERT INTO inquiry_replies (inquiry_id, message) VALUES (?, ?)').run(req.params.id, message.trim())
+
+	// Mark as read
+	db.prepare('UPDATE inquiries SET read = 1 WHERE id = ?').run(req.params.id)
+
+	// Send real email if SMTP is configured
+	if (process.env.SMTP_HOST && process.env.SMTP_USER) {
+		try {
+			const transporter = nodemailer.createTransport({
+				host: process.env.SMTP_HOST,
+				port: parseInt(process.env.SMTP_PORT || '587'),
+				secure: process.env.SMTP_SECURE === 'true',
+				auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+			})
+
+			const replyHtml = `<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="margin:0;padding:0;background-color:#f4f4f4;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f4f4;padding:20px 0;">
+<tr><td align="center">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.1);">
+<tr><td style="background-color:#1b4332;padding:30px 40px;text-align:center;">
+<h1 style="margin:0;color:#ffffff;font-size:24px;font-weight:700;">Antwort auf Ihre Anfrage</h1>
+<p style="margin:8px 0 0;color:#95d5b2;font-size:14px;">Minigolfanlage Dreiländereck</p>
+</td></tr>
+<tr><td style="padding:40px;">
+<p style="margin:0 0 16px;color:#1a1a1a;font-size:16px;line-height:1.6;">Sehr geehrte/r ${inquiry.vorname} ${inquiry.nachname},</p>
+<p style="margin:0 0 16px;color:#4a5568;font-size:14px;line-height:1.6;">vielen Dank für Ihre Anfrage. Hier ist unsere Antwort:</p>
+<div style="background-color:#f0faf4;border-left:4px solid #40916c;padding:16px 20px;border-radius:0 8px 8px 0;color:#1a1a1a;font-size:14px;line-height:1.6;white-space:pre-wrap;margin:20px 0;">${message.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+<p style="margin:0 0 16px;color:#4a5568;font-size:14px;line-height:1.6;">Für weitere Fragen erreichen Sie uns telefonisch unter <strong>+49 (0) 5273 – 3298771</strong>.</p>
+<p style="margin:0;color:#4a5568;font-size:14px;line-height:1.6;">Mit freundlichen Grüßen<br><strong>Ihr Team der Minigolfanlage Dreiländereck</strong></p>
+</td></tr>
+<tr><td style="background-color:#f0faf4;padding:20px 40px;text-align:center;border-top:1px solid #d8f3dc;">
+<p style="margin:0 0 8px;color:#718096;font-size:12px;">Minigolfanlage Dreiländereck | Am Hakel / Weserwiesen | 37688 Beverungen</p>
+<p style="margin:0;color:#718096;font-size:12px;">Tel: +49 (0) 5273 – 3298771 | info@minigolfspass.de</p>
+</td></tr>
+</table></td></tr></table>
+</body></html>`
+
+			await transporter.sendMail({
+				from: `"Minigolfanlage Dreiländereck" <${process.env.SMTP_FROM || process.env.SMTP_USER}>`,
+				to: inquiry.email,
+				subject: `AW: ${inquiry.betreff}`,
+				html: replyHtml,
+				text: `Sehr geehrte/r ${inquiry.vorname} ${inquiry.nachname},\n\nvielen Dank für Ihre Anfrage. Hier ist unsere Antwort:\n\n${message}\n\nMit freundlichen Grüßen\nIhr Team der Minigolfanlage Dreiländereck`,
+			})
+		} catch (err) {
+			console.error('Reply email sending failed:', err)
+		}
+	}
+
+	res.json({ success: true, message: 'Antwort gesendet' })
+})
+
 // Public: submit inquiry (also saves to DB now)
 app.post('/api/contact', async (req, res) => {
 	const { vorname, nachname, email, betreff, nachricht, rueckruf, datum, uhrzeit } = req.body
@@ -215,18 +308,77 @@ app.post('/api/contact', async (req, res) => {
 				auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
 			})
 
+			const inquiryHtml = `<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="margin:0;padding:0;background-color:#f4f4f4;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f4f4;padding:20px 0;">
+<tr><td align="center">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.1);">
+<tr><td style="background-color:#1b4332;padding:30px 40px;text-align:center;">
+<h1 style="margin:0;color:#ffffff;font-size:24px;font-weight:700;">Neue Kontaktanfrage</h1>
+<p style="margin:8px 0 0;color:#95d5b2;font-size:14px;">Minigolfanlage Dreiländereck</p>
+</td></tr>
+<tr><td style="padding:40px;">
+<h2 style="margin:0 0 20px;color:#1b4332;font-size:18px;font-weight:600;border-bottom:2px solid #d8f3dc;padding-bottom:12px;">Kontaktdaten</h2>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
+<tr><td style="padding:8px 0;color:#4a5568;font-size:14px;width:120px;vertical-align:top;"><strong>Name:</strong></td><td style="padding:8px 0;color:#1a1a1a;font-size:14px;">${vorname} ${nachname}</td></tr>
+<tr><td style="padding:8px 0;color:#4a5568;font-size:14px;vertical-align:top;"><strong>E-Mail:</strong></td><td style="padding:8px 0;color:#1a1a1a;font-size:14px;"><a href="mailto:${email}" style="color:#40916c;text-decoration:none;">${email}</a></td></tr>
+<tr><td style="padding:8px 0;color:#4a5568;font-size:14px;vertical-align:top;"><strong>Betreff:</strong></td><td style="padding:8px 0;color:#1a1a1a;font-size:14px;">${betreff}</td></tr>
+${rueckruf ? `<tr><td style="padding:8px 0;color:#4a5568;font-size:14px;vertical-align:top;"><strong>Rückruf:</strong></td><td style="padding:8px 0;color:#1a1a1a;font-size:14px;">Ja${datum ? `, bevorzugt am ${datum}` : ''}${uhrzeit ? ` um ${uhrzeit} Uhr` : ''}</td></tr>` : ''}
+</table>
+<h2 style="margin:0 0 12px;color:#1b4332;font-size:18px;font-weight:600;border-bottom:2px solid #d8f3dc;padding-bottom:12px;">Nachricht</h2>
+<div style="background-color:#f0faf4;border-left:4px solid #40916c;padding:16px 20px;border-radius:0 8px 8px 0;color:#1a1a1a;font-size:14px;line-height:1.6;white-space:pre-wrap;">${nachricht.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+</td></tr>
+<tr><td style="background-color:#f0faf4;padding:20px 40px;text-align:center;border-top:1px solid #d8f3dc;">
+<p style="margin:0;color:#718096;font-size:12px;">Diese E-Mail wurde über das Kontaktformular auf minigolfspass.de gesendet.</p>
+<p style="margin:8px 0 0;color:#718096;font-size:12px;">&copy; 2026 Minigolfanlage Dreiländereck</p>
+</td></tr>
+</table></td></tr></table>
+</body></html>`
+
 			await transporter.sendMail({
 				from: `"Minigolfanlage Dreiländereck" <${process.env.SMTP_FROM || process.env.SMTP_USER}>`,
 				to: process.env.SMTP_TO || 'info@minigolfspass.de',
 				replyTo: email,
 				subject: `[Kontaktformular] ${betreff}`,
-				text: `Neue Kontaktanfrage von ${vorname} ${nachname}\n\nE-Mail: ${email}\nBetreff: ${betreff}\n\nNachricht:\n${nachricht}`,
+				html: inquiryHtml,
+				text: `Neue Kontaktanfrage von ${vorname} ${nachname}\n\nE-Mail: ${email}\nBetreff: ${betreff}\n${rueckruf ? `Rückruf gewünscht: Ja${datum ? `, ${datum}` : ''}${uhrzeit ? ` um ${uhrzeit}` : ''}\n` : ''}\nNachricht:\n${nachricht}`,
 			})
+
+			const autoReplyHtml = `<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="margin:0;padding:0;background-color:#f4f4f4;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f4f4;padding:20px 0;">
+<tr><td align="center">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.1);">
+<tr><td style="background-color:#1b4332;padding:30px 40px;text-align:center;">
+<h1 style="margin:0;color:#ffffff;font-size:24px;font-weight:700;">Vielen Dank!</h1>
+<p style="margin:8px 0 0;color:#95d5b2;font-size:14px;">Ihre Nachricht ist bei uns eingegangen</p>
+</td></tr>
+<tr><td style="padding:40px;">
+<p style="margin:0 0 16px;color:#1a1a1a;font-size:16px;line-height:1.6;">Sehr geehrte/r ${vorname} ${nachname},</p>
+<p style="margin:0 0 16px;color:#4a5568;font-size:14px;line-height:1.6;">vielen Dank für Ihre Anfrage. Wir haben Ihre Nachricht erhalten und werden uns schnellstmöglich bei Ihnen melden.</p>
+<p style="margin:0 0 16px;color:#4a5568;font-size:14px;line-height:1.6;">Für dringende Anliegen erreichen Sie uns telefonisch unter <strong>+49 (0) 5273 – 3298771</strong>.</p>
+<div style="background-color:#f0faf4;border-radius:8px;padding:20px;margin:24px 0;">
+<p style="margin:0 0 8px;color:#1b4332;font-size:14px;font-weight:600;">Ihre Nachricht im Überblick:</p>
+<p style="margin:0;color:#4a5568;font-size:14px;"><strong>Betreff:</strong> ${betreff}</p>
+</div>
+<p style="margin:0;color:#4a5568;font-size:14px;line-height:1.6;">Mit freundlichen Grüßen<br><strong>Ihr Team der Minigolfanlage Dreiländereck</strong></p>
+</td></tr>
+<tr><td style="background-color:#f0faf4;padding:20px 40px;text-align:center;border-top:1px solid #d8f3dc;">
+<p style="margin:0 0 8px;color:#718096;font-size:12px;">Minigolfanlage Dreiländereck | Am Hakel / Weserwiesen | 37688 Beverungen</p>
+<p style="margin:0;color:#718096;font-size:12px;">Tel: +49 (0) 5273 – 3298771 | info@minigolfspass.de</p>
+</td></tr>
+</table></td></tr></table>
+</body></html>`
 
 			await transporter.sendMail({
 				from: `"Minigolfanlage Dreiländereck" <${process.env.SMTP_FROM || process.env.SMTP_USER}>`,
 				to: email,
 				subject: 'Ihre Anfrage bei Minigolfanlage Dreiländereck',
+				html: autoReplyHtml,
 				text: `Sehr geehrte/r ${vorname} ${nachname},\n\nvielen Dank für Ihre Anfrage. Wir werden uns schnellstmöglich bei Ihnen melden.\n\nMit freundlichen Grüßen\nIhr Team der Minigolfanlage Dreiländereck`,
 			})
 		} catch (err) {
