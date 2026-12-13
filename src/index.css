@@ -1,0 +1,32 @@
+/* Base resets and variables only — all component styles are in App.css */
+:root {
+  --green-900: #1b4332;
+  --green-800: #2d6a4f;
+  --green-700: #40916c;
+  --green-600: #52b788;
+  --green-500: #74c69d;
+  --green-400: #95d5b2;
+  --green-300: #b7e4c7;
+  --green-200: #d8f3dc;
+  --green-100: #f0faf4;
+  --sand-100: #fefcf3;
+  --sand-200: #fdf6e3;
+  --sand-300: #f5e6c8;
+  --text-primary: #1a1a1a;
+  --text-secondary: #4a5568;
+  --text-light: #718096;
+  --text-on-dark: #f7fafc;
+  --text-on-green: #ffffff;
+  --bg-primary: #ffffff;
+  --bg-warm: var(--sand-100);
+  --bg-section: var(--green-100);
+  --border-light: #e2e8f0;
+  --border-green: var(--green-300);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.12);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-full: 9999px;
+}
