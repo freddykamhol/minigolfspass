@@ -11,7 +11,8 @@
     "download:images": "node scripts/download-images.js",
     "start": "node server/index.js",
     "dev:server": "node --watch server/index.js",
-    "build:full": "vite build && node app.js"
+    "build:full": "vite build && node app.js",
+    "postinstall": "npm rebuild better-sqlite3 sharp"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
