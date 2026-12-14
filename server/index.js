@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url'
 import dotenv from 'dotenv'
 import nodemailer from 'nodemailer'
 import sharp from 'sharp'
+import { createEventsRouter } from './events.js'
 
 dotenv.config()
 
@@ -93,7 +94,57 @@ db.exec(`
 		created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
 		FOREIGN KEY (inquiry_id) REFERENCES inquiries(id) ON DELETE CASCADE
 	);
+
+	CREATE TABLE IF NOT EXISTS events (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		title TEXT NOT NULL,
+		description TEXT NOT NULL,
+		cover_image TEXT,
+		reservation_required INTEGER DEFAULT 0,
+		max_persons INTEGER DEFAULT 0,
+		publish_from DATE,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	);
+
+	CREATE TABLE IF NOT EXISTS event_reservations (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		event_id INTEGER NOT NULL,
+		vorname TEXT NOT NULL,
+		nachname TEXT NOT NULL,
+		email TEXT NOT NULL,
+		telefon TEXT NOT NULL,
+		persons INTEGER NOT NULL,
+		notes TEXT,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+		FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+	);
 `)
+
+// Migrate: create events tables if missing
+try {
+	db.exec(`CREATE TABLE IF NOT EXISTS events (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		title TEXT NOT NULL,
+		description TEXT NOT NULL,
+		cover_image TEXT,
+		reservation_required INTEGER DEFAULT 0,
+		max_persons INTEGER DEFAULT 0,
+		publish_from DATE,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	)`)
+	db.exec(`CREATE TABLE IF NOT EXISTS event_reservations (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		event_id INTEGER NOT NULL,
+		vorname TEXT NOT NULL,
+		nachname TEXT NOT NULL,
+		email TEXT NOT NULL,
+		telefon TEXT NOT NULL,
+		persons INTEGER NOT NULL,
+		notes TEXT,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+		FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+	)`)
+} catch {}
 
 // Migrate: add valid_from if missing from existing DB
 try {
@@ -519,6 +570,8 @@ app.put('/api/admin/hours', authMiddleware, (req, res) => {
 	updateAll(hours, validFrom)
 	res.json({ success: true })
 })
+
+app.use('/api', createEventsRouter({ db, authMiddleware, uploadsDir: path.join(__dirname, 'uploads', 'events') }))
 
 // Serve static frontend in production
 const distPath = path.join(__dirname, '..', 'dist')

@@ -8,6 +8,7 @@ import Speisekarte from './pages/Speisekarte'
 import Platzordnung from './pages/Platzordnung'
 import Spielregeln from './pages/Spielregeln'
 import Events from './pages/Events'
+import EventDetail from './pages/EventDetail'
 import Kontakt from './pages/Kontakt'
 import Impressum from './pages/Impressum'
 import Datenschutz from './pages/Datenschutz'
@@ -32,6 +33,7 @@ function App() {
 						<Route path="/platzordnung" element={<Platzordnung />} />
 						<Route path="/spielregeln" element={<Spielregeln />} />
 						<Route path="/events" element={<Events />} />
+						<Route path="/events/:id" element={<EventDetail />} />
 						<Route path="/kontakt" element={<Kontakt />} />
 						<Route path="/impressum" element={<Impressum />} />
 						<Route path="/datenschutz" element={<Datenschutz />} />

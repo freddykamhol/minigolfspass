@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
+import AdminEvents from './AdminEvents'
 
 const ALL_DAYS = [
 	{ key: 'montag', label: 'Montag' },
@@ -36,7 +37,7 @@ function useAuth() {
 		const res = await fetch(url, {
 			...options,
 			headers: {
-				'Content-Type': 'application/json',
+				...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
 				Authorization: `Bearer ${token}`,
 				...options.headers,
 			},
@@ -268,6 +269,9 @@ export default function AdminDashboard() {
 			</header>
 
 			<nav className="admin-tabs">
+				<button className={`admin-tab ${activeTab === 'events' ? 'active' : ''}`} onClick={() => setActiveTab('events')}>
+					Veranstaltungen
+				</button>
 				<button className={`admin-tab ${activeTab === 'anfragen' ? 'active' : ''}`} onClick={() => setActiveTab('anfragen')}>
 					Anfragen {unreadCount > 0 && <span className="badge">{unreadCount}</span>}
 				</button>
@@ -280,6 +284,7 @@ export default function AdminDashboard() {
 			</nav>
 
 			<div className="admin-content">
+				{activeTab === 'events' && <AdminEvents authFetch={authFetch} />}
 				{activeTab === 'anfragen' && (
 					<div className="admin-section">
 						<h2>Kontaktanfragen ({anfragen.length})</h2>

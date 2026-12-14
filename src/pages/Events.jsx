@@ -1,3 +1,4 @@
+import EventList from '../components/EventList'
 import { Link } from 'react-router-dom'
 import veranstaltungenHero from '../assets/images/veranstaltungen.webp'
 
@@ -11,9 +12,11 @@ export default function Events() {
  </div>
  <div className="container">
  <span className="section-label">Feiern Sie bei uns</span>
- <h1>Kindergeburtstag, Firmenfeier und Co.</h1>
+ <h1>Veranstaltungen & Feiern</h1>
  </div>
  </section>
+
+ <EventList />
 
  <section className="section-padding">
  <div className="container">
