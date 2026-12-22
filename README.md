@@ -25,7 +25,9 @@ npm run build
 npm start
 ```
 
-`better-sqlite3` ist für Node 20 auf 12.9.0 festgesetzt: Diese Version stellt vorgefertigte Linux-Binärdateien für Node 20 (ABI 115) bereit. Neuere Releases ab 12.10.0 bieten diese nicht mehr an. Der Installationsprozess der einzelnen Pakete lädt passende Binärdateien automatisch; ein zusätzlicher `npm rebuild` ist nicht erforderlich. Falls der Hoster den Download von GitHub-Releases sperrt oder keine passende Binärdatei verfügbar ist, wird eine lokale Compiler-Toolchain benötigt. Nach einem Wechsel der Node-Version die Abhängigkeiten neu installieren. Die bestehende Datenbank und Uploads dürfen dabei nicht gelöscht werden. Für langfristigen Betrieb wird eine aktuell unterstützte Node-LTS-Version mit aktualisiertem SQLite-Paket empfohlen.
+Für Node 20 wird `better-sqlite3` 12.11.1 verwendet. Für Linux x64 mit glibc >= 2.28 (u. a. Plesk auf Debian 10) enthält `vendor/prebuilds` eine aus dem unveränderten npm-Quellpaket gebaute Binärdatei für Node-ABI 115. `.prebuild-installrc` veranlasst den Installer, diese lokale Datei zuerst zu verwenden; kein Compiler und kein Download von GitHub-Releases sind dafür erforderlich. Auf anderen Plattformen greift der reguläre Paketinstaller. Details zur Erstellung und Prüfung stehen in [vendor/prebuilds/README.md](vendor/prebuilds/README.md).
+
+Beim Deployment nur ein `npm install` bzw. `npm ci` gleichzeitig ausführen. Die bestehende Datenbank `server/data.db`, zugehörige WAL-Dateien und Uploads dürfen dabei nicht gelöscht werden. Vor Produktivänderungen eine konsistente Datenbanksicherung erstellen. Für langfristigen Betrieb wird eine aktuell unterstützte Node-LTS-Version auf einem ebenfalls unterstützten Betriebssystem empfohlen.
 
 ## Veranstaltungen und Reservierungen
 
