@@ -25,7 +25,7 @@ npm run build
 npm start
 ```
 
-`better-sqlite3` ist auf 12.11.1 festgesetzt, da Version 13 Node.js 22 oder neuer voraussetzt. Nach einem Wechsel der Node-Version die Abhängigkeiten neu installieren, damit die nativen SQLite- und Sharp-Module zur Node-Version passen. Die bestehende Datenbank und Uploads dürfen dabei nicht gelöscht werden.
+`better-sqlite3` ist für Node 20 auf 12.9.0 festgesetzt: Diese Version stellt vorgefertigte Linux-Binärdateien für Node 20 (ABI 115) bereit. Neuere Releases ab 12.10.0 bieten diese nicht mehr an. Der Installationsprozess der einzelnen Pakete lädt passende Binärdateien automatisch; ein zusätzlicher `npm rebuild` ist nicht erforderlich. Falls der Hoster den Download von GitHub-Releases sperrt oder keine passende Binärdatei verfügbar ist, wird eine lokale Compiler-Toolchain benötigt. Nach einem Wechsel der Node-Version die Abhängigkeiten neu installieren. Die bestehende Datenbank und Uploads dürfen dabei nicht gelöscht werden. Für langfristigen Betrieb wird eine aktuell unterstützte Node-LTS-Version mit aktualisiertem SQLite-Paket empfohlen.
 
 ## Veranstaltungen und Reservierungen
 
