@@ -15,6 +15,18 @@ The React Compiler is not enabled on this template because of its impact on dev 
 
 If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
 
+## Node.js und Deployment
+
+Die Anwendung unterstützt Node.js 20.20.x (sowie die in `package.json` angegebenen neueren Node-LTS-Versionen). Mit `nvm use` wird die Version aus `.nvmrc` gewählt.
+
+```sh
+npm ci
+npm run build
+npm start
+```
+
+`better-sqlite3` ist auf 12.11.1 festgesetzt, da Version 13 Node.js 22 oder neuer voraussetzt. Nach einem Wechsel der Node-Version die Abhängigkeiten neu installieren, damit die nativen SQLite- und Sharp-Module zur Node-Version passen. Die bestehende Datenbank und Uploads dürfen dabei nicht gelöscht werden.
+
 ## Veranstaltungen und Reservierungen
 
 Im Adminpanel unter **Veranstaltungen** lassen sich Veranstaltungen erstellen, bearbeiten und löschen. Titelbild (maximal 10 MB), Titel, Beschreibung, Reservierungspflicht, maximale Personenanzahl und Veröffentlichungsdatum sind erforderlich. Das Veranstaltungsdatum und die Uhrzeit werden in der Beschreibung angegeben. Ab 00:00 Uhr am Veröffentlichungsdatum in **Europe/Berlin** ist die Veranstaltung unter `/events` und `/events/:id` sichtbar und reservierbar.
